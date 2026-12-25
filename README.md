@@ -1,4 +1,4 @@
-# csoh
+# <img src="assets/csoh.png" width="32" align="center" alt="csoh icon" /> csoh
 
 极简、轻量的 Windows 定制版 Shell + 暗色石墨风可视化目录管理器。
 

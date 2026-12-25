@@ -101,6 +101,10 @@ def _enable_dpi_awareness() -> None:
     if os.name != "nt":
         return
     try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("CsOH.csoh.explorer")
+    except Exception:
+        pass
+    try:
         ctypes.windll.shcore.SetProcessDpiAwareness(1)
     except Exception:
         try:
@@ -223,6 +227,7 @@ class FileExplorerApp:
         self.root = tk.Tk()
         self.root.title("csoh")
         self.root.configure(bg=BG_ROOT)
+        self._apply_app_icon()
 
         self.scale = max(1.0, min(2.0, self.root.winfo_fpixels("1i") / 96.0))
         cfg = load_config()
@@ -310,6 +315,22 @@ class FileExplorerApp:
         self.navigate(self.cwd, record_history=False)
 
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
+
+    def _apply_app_icon(self) -> None:
+        assets_dir = Path(__file__).resolve().parent / "assets"
+        ico_path = assets_dir / "csoh.ico"
+        png_path = assets_dir / "csoh.png"
+        try:
+            if ico_path.exists():
+                self.root.iconbitmap(default=str(ico_path))
+        except tk.TclError:
+            pass
+        try:
+            if png_path.exists():
+                self._app_icon_photo = ImageTk.PhotoImage(Image.open(png_path))
+                self.root.wm_iconphoto(True, self._app_icon_photo)
+        except Exception:
+            pass
 
     # ── 样式（无边框暗色石墨） ────────────────────────────────────────────
     def _configure_styles(self) -> None:
