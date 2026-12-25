@@ -332,8 +332,9 @@ def main() -> None:
         cur = Path.cwd()
         cur_low = str(cur).rstrip("\\/").lower()
         sys32_low = str(Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32").rstrip("\\/").lower()
+        home_low = str(Path.home()).rstrip("\\/").lower()
         dist_low = str(Path(__file__).resolve().parent / "dist" / "csoh").rstrip("\\/").lower()
-        use_default = os.name == "nt" and cur_low in (sys32_low, dist_low)
+        use_default = os.name == "nt" and cur_low in (sys32_low, home_low, dist_low)
         start = get_default_start_dir() if use_default else cur
 
     if args.ui:
