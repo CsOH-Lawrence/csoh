@@ -27,6 +27,7 @@ from commands import (
     format_size,
     get_available_drives,
     is_hidden_entry,
+    load_config,
     read_archive_preview,
     read_hex_preview,
     read_text_preview,
@@ -224,8 +225,15 @@ class FileExplorerApp:
         self.root.configure(bg=BG_ROOT)
 
         self.scale = max(1.0, min(2.0, self.root.winfo_fpixels("1i") / 96.0))
+        cfg = load_config()
+        preferred_mono = str(cfg.get("mono_font", "")).strip()
+        mono_candidates = (
+            (preferred_mono, "Consolas", "Cascadia Mono", "Cascadia Code")
+            if preferred_mono
+            else ("Consolas", "Cascadia Mono", "Cascadia Code")
+        )
         self.ui_font_name = _pick_font(("Microsoft YaHei UI", "Segoe UI", "PingFang SC"), "TkDefaultFont")
-        self.mono_font_name = _pick_font(("Cascadia Mono", "Cascadia Code", "Consolas"), "Courier New")
+        self.mono_font_name = _pick_font(mono_candidates, "Courier New")
         self.font_ui = (self.ui_font_name, 10)
         self.font_ui_sm = (self.ui_font_name, 9)
         self.font_ui_xs = (self.ui_font_name, 8)

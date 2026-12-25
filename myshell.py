@@ -24,6 +24,7 @@ from commands import (
     ShellEngine,
     format_mtime,
     format_size,
+    get_default_start_dir,
     is_hidden_entry,
 )
 
@@ -51,7 +52,7 @@ LEVEL_STYLES = {
 GUIDE_ROWS = [
     ("cd <路径|~|-|D:>", "切换目录", "ls [路径] [-a]", "目录列表"),
     ("open <域名|路径>", "打开网页/本地", "tree [路径] [深]", "树状目录"),
-    ("ui [路径]", "可视化管理器", "find <关键词>", "递归搜索"),
+    ("ui [路径] [-k]", "打开 UI 并关闭终端（-k 保留）", "find <关键词>", "递归搜索"),
     ("version <工具|all>", "工具版本", "cat <文件> [行]", "文本预览"),
     ("mkdir / touch", "新建目录/文件", "help / exit", "帮助/退出"),
 ]
@@ -59,7 +60,7 @@ GUIDE_ROWS = [
 HELP_ITEMS = [
     ("cd <路径 | ~ | - | D:>", "切换目录，支持相对/绝对路径、含空格路径、跨盘符"),
     ("open [-w] <域名 | URL | 路径>", "打开网页域名或本地文件/目录（-w 强制按网页打开）"),
-    ("ui [路径]  (gui/fm/view)", "启动可视化文件资源管理器（与终端目录自动同步）"),
+    ("ui [路径] [-k]  (gui/fm/view)", "打开可视化管理器并自动关闭命令行（-k 保留终端并启用目录同步）"),
     ("ls [路径] [-a]  (dir/ll)", "列出目录内容（-a 显示隐藏项）"),
     ("tree [路径] [深度] [-a]", "树状展示目录结构（默认深度 2）"),
     ("find <关键词> [路径]", "快速递归搜索文件/文件夹"),
@@ -207,7 +208,7 @@ def _render_cat(payload: dict) -> None:
         console.print(content, markup=False)
 
 
-def _launch_ui(target_path: Path, sync_file: Path) -> None:
+def _launch_ui(target_path: Path, sync_file: Optional[Path] = None) -> None:
     script = Path(__file__).resolve().parent / "explorer.py"
     try:
         py = sys.executable
@@ -215,7 +216,20 @@ def _launch_ui(target_path: Path, sync_file: Path) -> None:
             pyw = Path(sys.executable).with_name("pythonw.exe")
             if pyw.exists():
                 py = str(pyw)
-        subprocess.Popen([py, str(script), "--cwd", str(target_path), "--sync-file", str(sync_file)])
+        cmd = [py, str(script), "--cwd", str(target_path)]
+        if sync_file is not None:
+            cmd.extend(["--sync-file", str(sync_file)])
+        flags = 0
+        if os.name == "nt":
+            flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+        subprocess.Popen(
+            cmd,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            close_fds=True,
+            creationflags=flags,
+        )
     except OSError as exc:
         console.print(f"[#cf8181]启动可视化目录管理器失败: {exc}[/#cf8181]")
 
@@ -259,8 +273,9 @@ def _render_result(res: CommandResult, sync_file: Path) -> bool:
     if res.action == "open_ui" and res.payload:
         for text, level in res.lines:
             console.print(text, style=LEVEL_STYLES.get(level, "#d4d4d8"), markup=False)
-        _launch_ui(Path(res.payload["path"]), sync_file)
-        return True
+        keep_shell = bool(res.payload.get("keep_shell", False))
+        _launch_ui(Path(res.payload["path"]), sync_file if keep_shell else None)
+        return keep_shell
 
     for text, level in res.lines:
         console.print(text, style=LEVEL_STYLES.get(level, "#d4d4d8"), markup=False)
@@ -311,7 +326,8 @@ def main() -> None:
     else:
         cur = Path.cwd()
         sys32 = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
-        start = Path.home() if (os.name == "nt" and str(cur).rstrip("\\/").lower() == str(sys32).rstrip("\\/").lower()) else cur
+        is_sys32 = os.name == "nt" and str(cur).rstrip("\\/").lower() == str(sys32).rstrip("\\/").lower()
+        start = get_default_start_dir() if is_sys32 else cur
 
     if args.ui:
         from explorer import FileExplorerApp

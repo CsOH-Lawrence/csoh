@@ -4,7 +4,7 @@
 
 - **终端 Shell (`csoh`)**：启动即带精简命令向导，支持 `cd`、`open`（自动区分网址与本地路径）、`version`、`ls`、`tree`、`find`、`cat`、`mkdir`、`touch` 等常用命令。
 - **可视化目录管理器 (`csoh --ui`)**：低饱和单色石墨主题，无视觉噪音；空选状态直接展示**可点击命令向导与快捷键**，选中文件自动异步预览。
-- **双向同步**：在终端里输入 `ui` 唤起资源管理器，在窗口中点击「同步到终端」或关闭窗口后，终端下次回车自动切换目录。
+- **双向同步**：在终端里输入 `ui` 会以独立进程打开可视化目录管理器并自动关闭命令行；加上 `-k`（`ui -k`）可保留终端并开启目录双向同步。
 
 ## 界面预览
 
@@ -30,8 +30,19 @@ python myshell.py --ui
 
 将仓库内的 `bin\` 目录加入系统用户环境变量 `PATH` 后，即可在 `Win+R` 或任意终端中直接运行：
 
-- `csoh` — 打开命令行版 Shell（从 `Win+R` 启动时自动避免落在 `System32`，默认切到用户主目录）
+- `csoh` — 打开命令行版 Shell（从 `Win+R` 启动时自动避开 `System32`，默认使用 `CSOH_HOME` 或 `~/.csoh_config.json` 中的 `default_dir`，未配置则使用用户主目录）
 - `csoh --ui` — 直接打开可视化目录管理器（后台 `pythonw` 启动，无多余黑框）
+
+### 可选个人配置 `~/.csoh_config.json`
+
+```json
+{
+  "default_dir": "D:\\Code",
+  "mono_font": "Consolas"
+}
+```
+
+默认等宽字体优先级为 `Consolas` → `Cascadia Mono` → `Cascadia Code`，也可以通过 `mono_font` 自定义切换。
 
 ## 常用命令
 
@@ -40,7 +51,7 @@ python myshell.py --ui
 | `cd` | `cd ..` / `cd ~` / `cd -` / `cd D:\path with space` / `D:` | 切换目录，支持含空格路径、返回上次目录、跨盘符 |
 | `open` | `open github.com` / `open localhost:5173` / `open ./README.md` / `open .` | 自动区分网址与本地路径；域名默认 `https://`，`localhost`/IP 默认 `http://` |
 | `open -w` | `open -w example.com` | 本地存在同名文件夹时强制按网页打开 |
-| `ui` | `ui` / `ui D:\Projects` | 打开可视化目录管理器（别名 `gui` / `fm` / `view` / `explore`） |
+| `ui` | `ui` / `ui D:\Projects` / `ui -k` | 打开可视化目录管理器并关闭终端（`-k` 保留终端并同步目录，别名 `gui` / `fm` / `view` / `explore`） |
 | `ls` | `ls` / `ls -a` | 列出目录内容（别名 `dir` / `ll`） |
 | `tree` | `tree` / `tree 3` / `tree . 2 -a` | 树状展示目录结构 |
 | `find` | `find readme` / `find .py D:\Projects` | 递归搜索文件或文件夹（跳过 `.git`/`node_modules`） |

@@ -16,7 +16,35 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
 HISTORY_FILE = Path.home() / ".custom_shell_history.json"
+CONFIG_FILE = Path.home() / ".csoh_config.json"
 MAX_HISTORY = 200
+
+
+def load_config() -> dict:
+    """读取可选的用户配置文件 ~/.csoh_config.json（default_dir / mono_font）。"""
+    try:
+        if CONFIG_FILE.exists():
+            data = json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+    except (OSError, ValueError):
+        pass
+    return {}
+
+
+def get_default_start_dir() -> Path:
+    """当从 System32 等默认目录启动时，优先使用 CSOH_HOME / 配置中的 default_dir。"""
+    env_home = os.environ.get("CSOH_HOME", "").strip()
+    if env_home:
+        p = Path(env_home).expanduser()
+        if p.exists() and p.is_dir():
+            return p
+    cfg_dir = str(load_config().get("default_dir", "")).strip()
+    if cfg_dir:
+        p = Path(cfg_dir).expanduser()
+        if p.exists() and p.is_dir():
+            return p
+    return Path.home()
 
 # 保留并扩展自原 C++ 原型中的工具版本命令（含原代码中的 pwoershell 别名）
 VERSION_COMMANDS: Dict[str, List[Tuple[str, List[str]]]] = {
@@ -509,18 +537,28 @@ class ShellEngine:
             return self._cmd_history()
 
         if cmd in ("ui", "gui", "fm", "view", "explore", "explorer"):
+            keep_shell = False
+            parts = tokens[1:]
+            path_tokens: List[str] = []
+            for tok in parts:
+                if tok in ("-k", "--keep"):
+                    keep_shell = True
+                else:
+                    path_tokens.append(tok)
             target_dir = self.cwd
-            if rest_raw:
-                p = resolve_local_path(strip_wrapping_quotes(rest_raw), self.cwd)
+            if path_tokens:
+                raw_path = strip_wrapping_quotes(" ".join(path_tokens))
+                p = resolve_local_path(raw_path, self.cwd)
                 if p.exists() and p.is_dir():
                     target_dir = p
                 elif p.exists() and p.is_file():
                     target_dir = p.parent
                 else:
                     return CommandResult(ok=False).add(f"目录不存在: {p}", "error")
-            return CommandResult(action="open_ui", payload={"path": str(target_dir)}).add(
-                f"正在打开可视化目录管理器: {target_dir}", "accent"
-            )
+            return CommandResult(
+                action="open_ui",
+                payload={"path": str(target_dir), "keep_shell": keep_shell},
+            ).add(f"正在打开可视化目录管理器: {target_dir}", "accent")
 
         res = CommandResult(ok=False)
         res.add(f"未知命令: {tokens[0]}（输入 help 查看可用命令）", "warn")
