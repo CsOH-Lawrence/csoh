@@ -31,7 +31,15 @@ python myshell.py --ui
 将仓库内的 `bin\` 目录加入系统用户环境变量 `PATH` 后，即可在 `Win+R` 或任意终端中直接运行：
 
 - `csoh` — 打开命令行版 Shell（从 `Win+R` 启动时自动避开 `System32`，默认使用 `CSOH_HOME` 或 `~/.csoh_config.json` 中的 `default_dir`，未配置则使用用户主目录）
-- `csoh --ui` — 直接打开可视化目录管理器（后台 `pythonw` 启动，无多余黑框）
+- `csoh --ui` — 直接打开可视化目录管理器（若已构建 `dist\csoh\csoh.exe` 则优先启动独立 exe，否则使用 `pythonw` 启动）
+
+### 构建独立 `csoh.exe`（可真正固定到 Windows 任务栏）
+
+```powershell
+pwsh -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
+```
+
+产物位于 `dist\csoh\csoh.exe`（`--onedir` 模式，免解压启动，直接内嵌多尺寸 `assets\csoh.ico`；右键快捷方式固定到任务栏后显示 `csoh` 图标而非 Python）。
 
 ### 可选个人配置 `~/.csoh_config.json`
 

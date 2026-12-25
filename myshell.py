@@ -209,14 +209,19 @@ def _render_cat(payload: dict) -> None:
 
 
 def _launch_ui(target_path: Path, sync_file: Optional[Path] = None) -> None:
-    script = Path(__file__).resolve().parent / "explorer.py"
+    root_dir = Path(__file__).resolve().parent
+    exe_path = root_dir / "dist" / "csoh" / "csoh.exe"
+    script = root_dir / "explorer.py"
     try:
-        py = sys.executable
-        if os.name == "nt":
-            pyw = Path(sys.executable).with_name("pythonw.exe")
-            if pyw.exists():
-                py = str(pyw)
-        cmd = [py, str(script), "--cwd", str(target_path)]
+        if os.name == "nt" and exe_path.exists():
+            cmd = [str(exe_path), "--cwd", str(target_path)]
+        else:
+            py = sys.executable
+            if os.name == "nt":
+                pyw = Path(sys.executable).with_name("pythonw.exe")
+                if pyw.exists():
+                    py = str(pyw)
+            cmd = [py, str(script), "--cwd", str(target_path)]
         if sync_file is not None:
             cmd.extend(["--sync-file", str(sync_file)])
         flags = 0

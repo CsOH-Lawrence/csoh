@@ -9,6 +9,7 @@ import os
 import queue
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import tkinter as tk
@@ -26,6 +27,7 @@ from commands import (
     format_mtime,
     format_size,
     get_available_drives,
+    get_default_start_dir,
     is_hidden_entry,
     load_config,
     read_archive_preview,
@@ -35,13 +37,9 @@ from commands import (
 )
 from icons import IconFactory, file_category_label
 
-try:
-    import pymupdf as fitz  # PyMuPDF（可选：用于 PDF 首页缩略图预览）
-except Exception:
-    try:
-        import fitz  # type: ignore[no-redef]
-    except Exception:
-        fitz = None
+# pymupdf 按需延迟导入（仅预览 PDF 时加载，大幅加快启动速度并降低常驻内存）
+_fitz_mod = None
+_fitz_tried = False
 
 # ── 极简暗色石墨色板（低饱和、克制层次、无花哨配色） ──────────────────────
 BG_ROOT = "#111113"
@@ -188,12 +186,24 @@ def _scan_directory(folder: Path, show_hidden: bool) -> Tuple[List[dict], float]
 
 
 def _render_pdf_page(path: Path, max_side: int) -> Optional[Tuple[Image.Image, int, str]]:
-    """使用 PyMuPDF 渲染 PDF 第一页缩略图，无依赖时返回 None。"""
-    if fitz is None:
+    """按需使用 PyMuPDF 渲染 PDF 第一页缩略图，无依赖时返回 None。"""
+    global _fitz_mod, _fitz_tried
+    if not _fitz_tried:
+        _fitz_tried = True
+        try:
+            import pymupdf as mod
+            _fitz_mod = mod
+        except Exception:
+            try:
+                import fitz as mod  # type: ignore[no-redef]
+                _fitz_mod = mod
+            except Exception:
+                _fitz_mod = None
+    if _fitz_mod is None:
         return None
     doc = None
     try:
-        doc = fitz.open(str(path))
+        doc = _fitz_mod.open(str(path))
         page_count = len(doc)
         if page_count == 0:
             return None
@@ -201,7 +211,7 @@ def _render_pdf_page(path: Path, max_side: int) -> Optional[Tuple[Image.Image, i
         rect = page.rect
         scale = min(max_side / max(1.0, rect.width), max_side / max(1.0, rect.height))
         scale = max(0.25, min(2.5, scale))
-        pix = page.get_pixmap(matrix=fitz.Matrix(scale, scale), alpha=False)
+        pix = page.get_pixmap(matrix=_fitz_mod.Matrix(scale, scale), alpha=False)
         img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
         title = (doc.metadata or {}).get("title") or ""
         return img, page_count, title
@@ -318,7 +328,10 @@ class FileExplorerApp:
         self.root.protocol("WM_DELETE_WINDOW", self._on_close)
 
     def _apply_app_icon(self) -> None:
-        assets_dir = Path(__file__).resolve().parent / "assets"
+        base_dir = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
+        assets_dir = base_dir / "assets"
+        if not assets_dir.exists():
+            assets_dir = Path(sys.executable).resolve().parent / "assets"
         ico_path = assets_dir / "csoh.ico"
         png_path = assets_dir / "csoh.png"
         try:
@@ -2213,7 +2226,13 @@ def main() -> None:
     parser.add_argument("--sync-file", type=str, default=None, help="与终端 Shell 双向同步目录的临时文件路径")
     args = parser.parse_args()
 
-    start = Path(args.cwd) if args.cwd else Path.cwd()
+    if args.cwd:
+        start = Path(args.cwd)
+    else:
+        cur = Path.cwd()
+        sys32 = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
+        is_sys32 = os.name == "nt" and str(cur).rstrip("\\/").lower() == str(sys32).rstrip("\\/").lower()
+        start = get_default_start_dir() if is_sys32 else cur
     sync = Path(args.sync_file) if args.sync_file else None
     app = FileExplorerApp(start_dir=start, sync_file=sync)
     app.run()
