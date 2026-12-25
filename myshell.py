@@ -330,9 +330,11 @@ def main() -> None:
         start = Path(args.cwd)
     else:
         cur = Path.cwd()
-        sys32 = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
-        is_sys32 = os.name == "nt" and str(cur).rstrip("\\/").lower() == str(sys32).rstrip("\\/").lower()
-        start = get_default_start_dir() if is_sys32 else cur
+        cur_low = str(cur).rstrip("\\/").lower()
+        sys32_low = str(Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32").rstrip("\\/").lower()
+        dist_low = str(Path(__file__).resolve().parent / "dist" / "csoh").rstrip("\\/").lower()
+        use_default = os.name == "nt" and cur_low in (sys32_low, dist_low)
+        start = get_default_start_dir() if use_default else cur
 
     if args.ui:
         from explorer import FileExplorerApp

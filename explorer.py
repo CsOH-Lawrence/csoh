@@ -2229,10 +2229,8 @@ def main() -> None:
     if args.cwd:
         start = Path(args.cwd)
     else:
-        cur = Path.cwd()
-        sys32 = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
-        is_sys32 = os.name == "nt" and str(cur).rstrip("\\/").lower() == str(sys32).rstrip("\\/").lower()
-        start = get_default_start_dir() if is_sys32 else cur
+        # 未显式传入 --cwd 时（如任务栏固定/双击 exe 启动），始终打开配置的默认工作区
+        start = get_default_start_dir()
     sync = Path(args.sync_file) if args.sync_file else None
     app = FileExplorerApp(start_dir=start, sync_file=sync)
     app.run()
