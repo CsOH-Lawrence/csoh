@@ -227,6 +227,7 @@ class FileExplorerApp:
         self.root = tk.Tk()
         self.root.title("csoh")
         self.root.configure(bg=BG_ROOT)
+        self._hicons: List[int] = []
         self._apply_app_icon()
 
         self.scale = max(1.0, min(2.0, self.root.winfo_fpixels("1i") / 96.0))
@@ -325,6 +326,29 @@ class FileExplorerApp:
                 self.root.iconbitmap(default=str(ico_path))
         except tk.TclError:
             pass
+        if os.name == "nt" and ico_path.exists():
+            # Windows 下使用精确原生尺寸的 WM_SETICON，避免单张 256px PNG 缩放发糊
+            try:
+                self.root.update_idletasks()
+                user32 = ctypes.windll.user32
+                hwnd = user32.GetParent(self.root.winfo_id()) or self.root.winfo_id()
+                IMAGE_ICON = 1
+                LR_LOADFROMFILE = 0x0010
+                WM_SETICON = 0x0080
+                ICON_SMALL, ICON_BIG = 0, 1
+                sm_w, sm_h = user32.GetSystemMetrics(49), user32.GetSystemMetrics(50)  # SM_CXSMICON/CYSMICON
+                bg_w, bg_h = user32.GetSystemMetrics(11), user32.GetSystemMetrics(12)  # SM_CXICON/CYICON
+                h_sm = user32.LoadImageW(None, str(ico_path), IMAGE_ICON, sm_w, sm_h, LR_LOADFROMFILE)
+                h_bg = user32.LoadImageW(None, str(ico_path), IMAGE_ICON, bg_w, bg_h, LR_LOADFROMFILE)
+                if h_sm:
+                    user32.SendMessageW(hwnd, WM_SETICON, ICON_SMALL, h_sm)
+                    self._hicons.append(h_sm)
+                if h_bg:
+                    user32.SendMessageW(hwnd, WM_SETICON, ICON_BIG, h_bg)
+                    self._hicons.append(h_bg)
+            except Exception:
+                pass
+            return
         try:
             if png_path.exists():
                 self._app_icon_photo = ImageTk.PhotoImage(Image.open(png_path))
@@ -2170,6 +2194,13 @@ class FileExplorerApp:
         self._size_gen += 1
         self._close_quicklook()
         self._sync_to_terminal(show_toast=False)
+        if os.name == "nt":
+            for h in self._hicons:
+                try:
+                    ctypes.windll.user32.DestroyIcon(h)
+                except Exception:
+                    pass
+            self._hicons.clear()
         self.root.destroy()
 
     def run(self) -> None:
